@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ml" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>മുന്നിൽ എന്ത്? | Munnil Enthe?</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0b1220;
+      --card: #152036;
+      --card-2: #1e2d4a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255,255,255,0.1);
+      --accent: #22c55e;
+      --tree: #16a34a;
+      --flood: #2563eb;
+      --water: #06b6d4;
+      --pothole: #f59e0b;
+      --block: #ef4444;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15,23,42,0.12);
+      --accent: #16a34a;
+      --tree: #15803d;
+      --flood: #1d4ed8;
+      --water: #0891b2;
+      --pothole: #d97706;
+      --block: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Header */
+    header {
+      background: var(--card);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      z-index: 600;
+    }
+    .logo-box { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .logo-box h1 { font-size: 1rem; white-space: nowrap; }
+    .logo-box p { font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .install-btn {
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 7px 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: none;
+      cursor: pointer;
+    }
+
+    /* Map */
+    #map { flex: 1; width: 100%; z-index: 1; }
+
+    /* Bottom Report Panel */
+    .bottom-panel {
+      background: var(--card);
+      padding: 11px 12px 16px;
+      border-radius: 20px 20px 0 0;
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -8px 24px rgba(0,0,0,0.3);
+      z-index: 500;
+    }
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 9px;
+    }
+    .q-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 9px 5px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+    }
+    .q-btn.active.tree { border-color: var(--tree); }
+    .q-btn.active.flood { border-color: var(--flood); }
+    .q-btn.active.water { border-color: var(--water); }
+    .q-btn.active.pothole { border-color: var(--pothole); }
+    .q-btn.active.block { border-color: var(--block); }
+
+    .note-row { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .send-btn {
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 0 16px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .status { font-size: 0.72rem; color: var(--muted); margin-top: 7px; text-align: center; }
+
+    /* Map Pin */
+    .pin {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid #fff; font-size: 15px; box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    }
+
+    /* Privacy Modal */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 1200;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-radius: 18px;
+      max-width: 460px; width: 100%; max-height: 82dvh; overflow-y: auto;
+      padding: 18px;
+    }
+    .modal-box h2 { font-size: 1.1rem; margin-bottom: 10px; }
+    .modal-box p, .modal-box li { font-size: 0.86rem; color: var(--muted); line-height: 1.55; margin-bottom: 8px; }
+    .modal-box ul { padding-left: 18px; margin-bottom: 10px; }
+    .close-btn {
+      width: 100%; margin-top: 10px; padding: 11px;
+      border: none; border-radius: 12px; background: var(--accent);
+      color: #052e16; font-weight: 800; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-box">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="16" fill="#22c55e"/>
+        <path d="M22 54 L29 28 L35 28 L42 54 Z" fill="#0b1220"/>
+        <circle cx="32" cy="18" r="8" fill="#f59e0b" stroke="#0b1220" stroke-width="2.5"/>
+      </svg>
+      <div>
+        <h1>മുന്നിൽ എന്ത്?</h1>
+        <p id="modeText">24 മണിക്കൂർ അലേർട്ട് • Demo</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="install-btn" id="installBtn">Install</button>
+      <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme">🌓</button>
+      <button class="icon-btn" onclick="openPrivacy()" title="Privacy">🔒</button>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <div class="bottom-panel">
+    <div class="cat-grid">
+      <button class="q-btn tree" data-type="tree" onclick="pickType('tree', this)">🌳 മരം വീണു</button>
+      <button class="q-btn flood" data-type="flood" onclick="pickType('flood', this)">🌊 വെള്ളപ്പൊക്കം</button>
+      <button class="q-btn water active" data-type="water" onclick="pickType('water', this)">💧 വെള്ളക്കെട്ട്</button>
+      <button class="q-btn pothole" data-type="pothole" onclick="pickType('pothole', this)">⚠️ കുഴി</button>
+      <button class="q-btn block" data-type="block" onclick="pickType('block', this)">🚧 റോഡ് ബ്ലോക്ക്</button>
+      <button class="q-btn" onclick="locateNow()">📍 എന്റെ സ്ഥലം</button>
+    </div>
+    <div class="note-row">
+      <input id="note" type="text" maxlength="90" placeholder="സ്ഥലം / അടയാളം (ഉദാ: ജംഗ്ഷൻ)..." />
+      <button class="send-btn" onclick="sendAlert()">അയയ്ക്കുക</button>
+    </div>
+    <div class="status" id="status">മാപ്പിൽ തൊട്ട് സ്ഥലം മാറ്റാം • ഓരോ അലേർട്ടും 24 മണിക്കൂർ നിലനിൽക്കും</div>
+  </div>
+
+  <!-- Privacy & Safety Modal -->
+  <div class="modal" id="privacyModal" onclick="if(event.target===this)closePrivacy()">
+    <div class="modal-box">
+      <h2>🔒 പ്രൈവസി &amp; സുരക്ഷാ വിവരങ്ങൾ</h2>
+      <p><strong>വാഹനം ഓടിക്കുമ്പോൾ ഉപയോഗിക്കരുത്:</strong> സുരക്ഷിതമായി വണ്ടി ഒതുക്കി നിർത്തിയ ശേഷം മാത്രം മാപ്പ് നോക്കുക.</p>
+      <ul>
+        <li><strong>ലൊക്കേഷൻ:</strong> നിങ്ങൾ ആപ്പ് തുറക്കുമ്പോഴും അലേർട്ട് ഇടുമ്പോഴും മാത്രമേ GPS ഉപയോഗിക്കൂ.</li>
+        <li><strong>24 മണിക്കൂർ കാലാവധി:</strong> പോസ്റ്റ് ചെയ്യുന്ന അലേർട്ടുകൾ 24 മണിക്കൂറിന് ശേഷം തനിയെ നീക്കം ചെയ്യപ്പെടും.</li>
+        <li><strong>സ്വകാര്യത:</strong> ഫോട്ടോകളിലോ കുറിപ്പുകളിലോ വ്യക്തിഗത വിവരങ്ങൾ / വാഹന നമ്പറുകൾ ചേർക്കരുത്.</li>
+        <li><strong>ഡാറ്റാ സ്റ്റോറേജ്:</strong> ലൈവ് മോഡിൽ Firebase Firestore-ലും തീം/വോട്ട് വിവരങ്ങൾ ഫോണിലും സൂക്ഷിക്കുന്നു.</li>
+      </ul>
+      <p><a href="./privacy.html" style="color:#38bdf8;">മുഴുവൻ Privacy Policy കാണുക</a></p>
+      <button class="close-btn" onclick="closePrivacy()">ശരി</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, where,
+      doc, updateDoc, increment, serverTimestamp, Timestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+    // Firebase Config (ലൈവ് ആക്കാൻ നിങ്ങളുടെ കീകൾ ഇവിടെ ഇടുക)
+    const firebaseConfig = { apiKey: "DEMO" };
+    const isDemo = firebaseConfig.apiKey === "DEMO";
+    const db = isDemo ? null : getFirestore(initializeApp(firebaseConfig));
+
+    const TYPES = {
+      tree:    { label: "മരം വീണു", icon: "🌳", color: "#16a34a" },
+      flood:   { label: "വെള്ളപ്പൊക്കം", icon: "🌊", color: "#2563eb" },
+      water:   { label: "വെള്ളക്കെട്ട്", icon: "💧", color: "#06b6d4" },
+      pothole: { label: "കുഴി", icon: "⚠️", color: "#f59e0b" },
+      block:   { label: "റോഡ് ബ്ലോക്ക്", icon: "🚧", color: "#ef4444" }
+    };
+
+    let selectedType = "water";
+    let spot = { lat: 9.2648, lng: 76.5515 };
+    let alerts = [];
+
+    // Theme Setup
+    const savedTheme = localStorage.getItem("me_theme") || "dark";
+    applyTheme(savedTheme);
+
+    function applyTheme(mode) {
+      document.documentElement.setAttribute("data-theme", mode);
+      localStorage.setItem("me_theme", mode);
+      document.getElementById("themeBtn").textContent = mode === "dark" ? "☀️" : "🌙";
+    }
+    window.toggleTheme = () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      applyTheme(cur === "dark" ? "light" : "dark");
+    };
+
+    // Privacy Modal
+    window.openPrivacy = () => document.getElementById("privacyModal").classList.add("open");
+    window.closePrivacy = () => document.getElementById("privacyModal").classList.remove("open");
+
+    // Map Setup
+    const map = L.map("map", { zoomControl: false }).setView([spot.lat, spot.lng], 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
+
+    map.on("click", (e) => {
+      spot = { lat: e.latlng.lat, lng: e.latlng.lng };
+      document.getElementById("status").textContent = "തിരഞ്ഞെടുത്ത സ്ഥലത്ത് പിൻ ഇടാം.";
+    });
+
+    window.locateNow = () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          spot = { lat: p.coords.latitude, lng: p.coords.longitude };
+          map.setView([spot.lat, spot.lng], 15);
+          document.getElementById("status").textContent = "GPS റെഡി • 24 മണിക്കൂർ അലേർട്ട് ഇടാം.";
+        },
+        () => {
+          document.getElementById("status").textContent = "GPS കിട്ടിയില്ല — മാപ്പിൽ തൊട്ട് സ്ഥലം തിരഞ്ഞെടുക്കുക.";
+        }
+      );
+    };
+    locateNow();
+
+    window.pickType = (type, el) => {
+      selectedType = type;
+      document.querySelectorAll(".q-btn[data-type]").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+    };
+
+    function remainingText(createdAtMs) {
+      const leftMs = Math.max(0, TWENTY_FOUR_HOURS_MS - (Date.now() - createdAtMs));
+      const hrs = Math.floor(leftMs / 3600000);
+      const mins = Math.floor((leftMs % 3600000) / 60000);
+      return `${hrs} മണിക്കൂർ ${mins} മിനിറ്റ് ബാക്കി`;
+    }
+
+    function escapeText(str) {
+      return (str || "").replace(/[<>&"]/g, "");
+    }
+
+    function render() {
+      layer.clearLayers();
+      const now = Date.now();
+      const activeAlerts = alerts.filter(a => (now - (a.createdAtMs || now)) < TWENTY_FOUR_HOURS_MS && (a.cleared || 0) < 3);
+
+      activeAlerts.forEach((a) => {
+        const t = TYPES[a.type] || TYPES.block;
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="pin" style="background:${t.color}">${t.icon}</div>`,
+          iconSize: [32, 32], iconAnchor: [16, 16]
+        });
+        const note = escapeText(a.note) || t.label;
+        L.marker([a.lat, a.lng], { icon }).addTo(layer).bindPopup(`
+          <b>${t.icon} ${t.label}</b><br/>
+          <small>${remainingText(a.createdAtMs || now)}</small><br/>
+          <span>${note}</span><br/><br/>
+          <button onclick="vote('${a.id}','confirms')">ഉണ്ട് (${a.confirms || 1})</button>
+          <button onclick="vote('${a.id}','cleared')">മാറി (${a.cleared || 0}/3)</button>
+        `);
+      });
+    }
+
+    window.sendAlert = async () => {
+      const note = document.getElementById("note").value.trim();
+      const now = Date.now();
+      const item = { type: selectedType, note, lat: spot.lat, lng: spot.lng, confirms: 1, cleared: 0 };
+
+      if (isDemo) {
+        alerts.unshift({ id: String(now), ...item, createdAtMs: now });
+        render();
+      } else {
+        await addDoc(collection(db, "road_alerts"), { ...item, createdAt: serverTimestamp() });
+      }
+      document.getElementById("note").value = "";
+      document.getElementById("status").textContent = "✅ 24 മണിക്കൂർ അലേർട്ട് ചേർത്തു!";
+    };
+
+    window.vote = async (id, field) => {
+      if (isDemo) {
+        const target = alerts.find(x => x.id === id);
+        if (target) target[field] = (target[field] || 0) + 1;
+        render();
+      } else {
+        await updateDoc(doc(db, "road_alerts", id), { [field]: increment(1) });
+      }
+    };
+
+    if (isDemo) {
+      const now = Date.now();
+      alerts = [
+        { id: "1", type: "tree", note: "റോഡിലേക്ക് മരം വീണു", lat: spot.lat + 0.002, lng: spot.lng + 0.001, confirms: 2, cleared: 0, createdAtMs: now - 3600000 },
+        { id: "2", type: "flood", note: "താഴ്ന്ന ഭാഗത്ത് വെള്ളപ്പൊക്കം", lat: spot.lat - 0.002, lng: spot.lng - 0.001, confirms: 1, cleared: 0, createdAtMs: now - 7200000 }
+      ];
+      render();
+      setInterval(render, 60000); // ഓരോ മിനിറ്റിലും 24h കാലാവധി ചെക്ക് ചെയ്യും
+    } else {
+      document.getElementById("modeText").textContent = "24 മണിക്കൂർ അലേർട്ട് • Live";
+      const cutoff = Timestamp.fromMillis(Date.now() - TWENTY_FOUR_HOURS_MS);
+      const q = query(collection(db, "road_alerts"), where("createdAt", ">", cutoff));
+      onSnapshot(q, (snap) => {
+        alerts = snap.docs.map(d => {
+          const data = d.data();
+          return {
+            id: d.id,
+            ...data,
+            createdAtMs: data.createdAt ? data.createdAt.toMillis() : Date.now()
+          };
+        });
+        render();
+      });
+    }
+
+    // PWA Install
+    let deferredPrompt;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById("installBtn");
+      btn.style.display = "inline-block";
+      btn.onclick = async () => { deferredPrompt.prompt(); deferredPrompt = null; btn.style.display = "none"; };
+    });
+
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  </script>
+</body>
+</html>
